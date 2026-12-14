@@ -148,7 +148,7 @@ export default function Home() {
         <div className="engine">
           {providers === null ? "checking engines…"
             : providers.length === 0 ? <span className="warn">No LLM configured, see README</span>
-            : <>Engines: {providers.map((p) => p.name).join(" → ")}</>}
+            : <>Engines: {[...new Set(providers.map((p) => p.name))].join(" → ")}</>}
         </div>
       </header>
 

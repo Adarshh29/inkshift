@@ -30,7 +30,9 @@ export function configuredProviders(): Provider[] {
       name: "Google Gemini",
       baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
       apiKey: env("GEMINI_API_KEY"),
-      model: env("GEMINI_MODEL") ?? "gemini-flash-latest",
+      // Comma-separated models are tried in order (Flash-Lite has its own capacity
+      // and often answers when Flash returns 503 "high demand").
+      model: env("GEMINI_MODEL") ?? "gemini-flash-latest,gemini-flash-lite-latest",
       needsKey: true,
     },
     {
@@ -54,13 +56,21 @@ export function configuredProviders(): Provider[] {
   const order = (env("LLM_ORDER") ?? "groq,gemini,openrouter,ollama")
     .split(",")
     .map((s) => s.trim());
-  const disableOllama = env("DISABLE_OLLAMA") === "1";
+  // On a cloud host (Vercel etc.) there is no local Ollama unless a URL is given.
+  const disableOllama =
+    env("DISABLE_OLLAMA") === "1" || (!!process.env.VERCEL && !env("OLLAMA_BASE_URL"));
 
   return order
     .map((id) => all.find((p) => p.id === id))
     .filter((p): p is Provider & { needsKey: boolean } => !!p)
     .filter((p) => (p.needsKey ? !!p.apiKey : !(p.id === "ollama" && disableOllama)))
-    .map(({ needsKey: _n, ...p }) => p);
+    .flatMap(({ needsKey: _n, ...p }) =>
+      p.model
+        .split(",")
+        .map((m) => m.trim())
+        .filter(Boolean)
+        .map((model) => ({ ...p, model }))
+    );
 }
 
 export class LLMError extends Error {}
